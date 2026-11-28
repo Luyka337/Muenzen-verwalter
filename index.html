@@ -133,6 +133,11 @@
 
   <div id="parent-panel" class="box hidden" style="background:#FFF0F5;">
     <h2>👑 Eltern-Zentrale</h2>
+    <h3>💸 Einfach so Münzen geben / abziehen</h3>
+    <p>Für: <select id="manual-coin-user"></select> 
+    Betrag: <input type="number" step="0.01" id="manual-coin-amount" placeholder="z.B. 5 oder -2.5" style="width:120px;">
+    <button onclick="giveCoins()">🪙 Münzen buchen</button></p>
+    <hr>
     <h3>👨‍👩‍👧‍👦 Konto hinzufügen</h3>
     <input type="text" id="add-user-name" placeholder="Name (z.B. Tim)">
     <input type="password" id="add-user-pass" placeholder="Passwort">
@@ -298,6 +303,8 @@
   function renderAll() {
     const sb = document.getElementById("scoreboard");
     const autoUserSelect = document.getElementById("auto-user");
+    const manualUserSelect = document.getElementById("manual-coin-user");
+    manualUserSelect.innerHTML = "";
     sb.innerHTML = "";
     autoUserSelect.innerHTML = "";
 
@@ -308,6 +315,8 @@
         ${icon} <b>${u}</b>: <span class="coin-badge">${uData.coins || 0} 🪙</span>
       </div>`;
       autoUserSelect.innerHTML += `<option value="${u}">${u}</option>`;
+      manualUserSelect.innerHTML += `<option value="${u}">${u}</option>`;
+
     }
 
     const fContainer = document.getElementById("folders-container");
@@ -446,6 +455,19 @@
     const id = "r_" + Date.now();
     await set(ref(db, `families/${currentFam}/autoRules/${id}`), { day, time, user, amount, lastRun: "" });
     document.getElementById("auto-amount").value = "";
+  };
+  window.giveCoins = async function() {
+    const user = document.getElementById("manual-coin-user").value;
+    const amount = parseFloat(document.getElementById("manual-coin-amount").value);
+    if (!user || isNaN(amount)) return alert("Bitte Namen und Münzen eingeben!");
+
+    const currentCoins = familyData.users[user].coins || 0;
+    const newCoins = Math.round((currentCoins + amount) * 100) / 100;
+
+    await update(ref(db, `families/${currentFam}/users/${user}`), {
+      coins: newCoins
+    });
+    document.getElementById("manual-coin-amount").value = "";
   };
 
   window.deleteRule = async function(rId) {
