@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Familien Münzen & Aufgaben!!!</title>
+<title>Münzen Verwalter</title>
 <style>
   body {
     font-family: "Comic Sans MS", "Chalkboard SE", sans-serif;
@@ -76,8 +76,7 @@
 </head>
 <body>
 
-<h1>🪙 MEGA FAMILIEN MÜNZEN MANAGER 🪙</h1>
-
+<h1>🪙 MÜNZEN VERWALTER 🪙</h1>
 <div id="auth-screen" class="box">
   <h2>🔑 Einloggen oder Familie starten</h2>
   <p><b>Familien-Name (ID):</b><br>
@@ -86,13 +85,17 @@
   <input type="text" id="user-name" placeholder="z.B. Mama oder Max"></p>
   <p><b>Passwort:</b><br>
   <input type="password" id="user-pass" placeholder="Geheimes Passwort"></p>
-  
   <button onclick="login()">🚀 Einloggen</button>
   <button class="blue" onclick="registerFamily()">✨ Neue Familie als ELTERN erstellen</button>
   <p id="auth-msg" style="color:red; font-weight:bold;"></p>
 </div>
 
 <div id="app-screen" class="hidden">
+  <div id="minus-alert-box" class="box hidden" style="background-color:#FF4500; color:white; border:4px solid #000;">
+    <h2 style="margin-top:0;">🚨 ACHTUNG: KIND IM MINUS! 🚨</h2>
+    <div id="minus-alert-list" style="font-size:18px; font-weight:bold;"></div>
+  </div>
+
   <div class="box" style="background:#98FB98;">
     <div style="display:flex; justify-content:space-between; align-items:center;">
       <span>Hallo <b id="current-user-display"></b> (<span id="current-role-display"></span>)!</span>
@@ -131,6 +134,11 @@
     <div id="folders-container"></div>
   </div>
 
+  <div class="box" style="background:#F5F5F5;">
+    <h2>📜 Münzen-Protokoll (Letzte 20 Einträge)</h2>
+    <div id="history-log" style="max-height:200px; overflow-y:auto; font-size:14px;">Noch keine Einträge!</div>
+  </div>
+
   <div id="parent-panel" class="box hidden" style="background:#FFF0F5;">
     <h2>👑 Eltern-Zentrale</h2>
     <h3>💸 Einfach so Münzen geben / abziehen</h3>
@@ -164,10 +172,9 @@
   </div>
 </div>
 <script type="module">
-  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-  import { getDatabase, ref, set, get, onValue, update } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
+  import { initializeApp } from "https://gstatic.com";
+  import { getDatabase, ref, set, get, onValue, update } from "https://gstatic.com";
 
-  // HIER DEINE FIREBASE DATENBANK-URL EINTRAGEN!
   const firebaseConfig = {
     databaseURL: "https://zeitverwaltung-e2c3f-default-rtdb.europe-west1.firebasedatabase.app/"
   };
@@ -189,6 +196,17 @@
     return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
   }
 
+  async function addLog(text) {
+    const now = new Date();
+    const timeStr = now.toLocaleDateString('de-DE') + " " + now.toTimeString().slice(0, 5);
+    const id = "log_" + Date.now();
+    await set(ref(db, `families/${currentFam}/logs/${id}`), { time: timeStr, text: text });
+  }
+
+  function showMsg(txt) {
+    document.getElementById("auth-msg").innerText = txt;
+  }
+
   window.registerFamily = async function() {
     const fam = document.getElementById("fam-id").value.trim();
     const user = document.getElementById("user-name").value.trim();
@@ -200,14 +218,13 @@
     if (snap.exists()) return showMsg("Familien-Name gibt es schon!");
 
     const pwHash = await hashPassword(pass);
-    const initialData = {
+    await set(famRef, {
       users: { [user]: { role: "eltern", coins: 0, hash: pwHash } },
       folders: { "daily": { name: "Tägliche Aufgaben", isDaily: true, order: 0 } },
       tasks: {},
-      autoRules: {}
-    };
-
-    await set(famRef, initialData);
+      autoRules: {},
+      logs: {}
+    });
     startSession(fam, user, "eltern");
   };
 
@@ -228,10 +245,6 @@
 
     startSession(fam, user, data.users[user].role);
   };
-
-  function showMsg(txt) {
-    document.getElementById("auth-msg").innerText = txt;
-  }
 
   function startSession(fam, user, role) {
     currentFam = fam;
@@ -257,22 +270,17 @@
     });
   }
 
-  window.logout = function() {
-    location.reload();
-  };
+  window.logout = function() { location.reload(); };
 
   async function checkDailyReset() {
     const today = new Date().toISOString().slice(0, 10);
     if (familyData.lastReset !== today) {
-      const updates = {};
-      updates['lastReset'] = today;
+      const updates = { lastReset: today };
       if (familyData.tasks) {
         for (let tId in familyData.tasks) {
           const task = familyData.tasks[tId];
           const folder = familyData.folders ? familyData.folders[task.folderId] : null;
-          if (folder && folder.isDaily) {
-            updates[`tasks/${tId}/doneBy`] = null;
-          }
+          if (folder && folder.isDaily) updates[`tasks/${tId}/doneBy`] = null;
         }
       }
       await update(ref(db, 'families/' + currentFam), updates);
@@ -296,6 +304,8 @@
             [`users/${rule.user}/coins`]: newCoins,
             [`autoRules/${rId}/lastRun`]: weekKey
           });
+          const minusHinweis = newCoins < 0 ? ` — 🚨 <b>${rule.user} ist jetzt im Minus (${newCoins} 🪙)!</b>` : "";
+          await addLog(`⏰ Automatisch: <b>${rule.user}</b> hat ${rule.amount >= 0 ? "+" : ""}${rule.amount} 🪙 bekommen${minusHinweis}`);
         }
       }
     }
@@ -304,19 +314,19 @@
     const sb = document.getElementById("scoreboard");
     const autoUserSelect = document.getElementById("auto-user");
     const manualUserSelect = document.getElementById("manual-coin-user");
-    manualUserSelect.innerHTML = "";
     sb.innerHTML = "";
     autoUserSelect.innerHTML = "";
+    manualUserSelect.innerHTML = "";
 
     for (let u in familyData.users) {
       const uData = familyData.users[u];
       const icon = uData.role === "eltern" ? "👑" : "🧒";
+      const isMinus = (uData.coins || 0) < 0;
       sb.innerHTML += `<div style="margin:5px 0; font-size:18px;">
-        ${icon} <b>${u}</b>: <span class="coin-badge">${uData.coins || 0} 🪙</span>
+        ${icon} <b>${u}</b>: <span class="coin-badge" style="${isMinus ? 'background:#FF4500; color:white;' : ''}">${uData.coins || 0} 🪙 ${isMinus ? '(IM MINUS!)' : ''}</span>
       </div>`;
       autoUserSelect.innerHTML += `<option value="${u}">${u}</option>`;
       manualUserSelect.innerHTML += `<option value="${u}">${u}</option>`;
-
     }
 
     const fContainer = document.getElementById("folders-container");
@@ -348,8 +358,7 @@
       }
 
       const renameBtn = currentRole === "eltern" 
-        ? `<button class="gray" style="font-size:12px;" onclick="renameFolder('${fId}')">✏️ Umbenennen</button>` 
-        : "";
+        ? `<button class="gray" style="font-size:12px;" onclick="renameFolder('${fId}')">✏️ Umbenennen</button>` : "";
 
       fContainer.innerHTML += `<div class="folder">
         <div style="display:flex; justify-content:space-between; align-items:center;">
@@ -370,21 +379,57 @@
         <button class="red" style="padding:2px 6px;" onclick="deleteRule('${rId}')">X</button>
       </div>`;
     }
+
+    const alertBox = document.getElementById("minus-alert-box");
+    const alertList = document.getElementById("minus-alert-list");
+    if (currentRole === "eltern") {
+      let minusHtml = "";
+      for (let u in familyData.users) {
+        const uData = familyData.users[u];
+        if (uData.role === "kind" && (uData.coins || 0) < 0) {
+          minusHtml += `<div>⚠️ <b>${u}</b> ist im Minus: <b>${uData.coins} 🪙</b>!</div>`;
+        }
+      }
+      if (minusHtml !== "") {
+        alertList.innerHTML = minusHtml;
+        alertBox.classList.remove("hidden");
+      } else {
+        alertBox.classList.add("hidden");
+      }
+    }
+
+    const logDiv = document.getElementById("history-log");
+    const logs = familyData.logs || {};
+    const logKeys = Object.keys(logs).sort().reverse().slice(0, 20);
+    logDiv.innerHTML = logKeys.length === 0 ? "Noch keine Einträge!" : logKeys.map(k => 
+      `<div style="border-bottom:1px solid #CCC; padding:4px 0;"><b>[${logs[k].time}]</b> ${logs[k].text}</div>`
+    ).join("");
   }
+
+  window.giveCoins = async function() {
+    const user = document.getElementById("manual-coin-user").value;
+    const amount = parseFloat(document.getElementById("manual-coin-amount").value);
+    if (!user || isNaN(amount)) return alert("Bitte Namen und Münzen eingeben!");
+
+    const currentCoins = familyData.users[user].coins || 0;
+    const newCoins = Math.round((currentCoins + amount) * 100) / 100;
+
+    await update(ref(db, `families/${currentFam}/users/${user}`), { coins: newCoins });
+    const minusHinweis = newCoins < 0 ? ` — 🚨 <b>${user} ist jetzt im Minus (${newCoins} 🪙)!</b>` : "";
+    await addLog(`👑 <b>${currentUser}</b> hat <b>${user}</b> ${amount >= 0 ? "+" : ""}${amount} 🪙 gebucht${minusHinweis}`);
+    document.getElementById("manual-coin-amount").value = "";
+  };
 
   window.addFolder = async function() {
     const name = document.getElementById("new-folder-name").value.trim();
     if (!name) return;
-    const id = "f_" + Date.now();
-    await set(ref(db, `families/${currentFam}/folders/${id}`), { name: name, isDaily: false });
+    await set(ref(db, `families/${currentFam}/folders/f_${Date.now()}`), { name: name, isDaily: false });
     document.getElementById("new-folder-name").value = "";
   };
 
   window.renameFolder = async function(fId) {
     const newName = prompt("Neuer Name für den Ordner:");
-    if (newName && newName.trim()) {
-      await update(ref(db, `families/${currentFam}/folders/${fId}`), { name: newName.trim() });
-    }
+    if (newName && newName.trim()) await update(ref(db, `families/${currentFam}/folders/${fId}`), { name: newName.trim() });
   };
 
   window.addTask = async function() {
@@ -393,13 +438,7 @@
     const coins = parseFloat(document.getElementById("new-task-coins").value);
     if (!title || isNaN(coins)) return alert("Bitte Aufgabe und Münzen eingeben!");
 
-    const id = "t_" + Date.now();
-    await set(ref(db, `families/${currentFam}/tasks/${id}`), {
-      folderId: folderId,
-      title: title,
-      coins: coins,
-      doneBy: null
-    });
+    await set(ref(db, `families/${currentFam}/tasks/t_${Date.now()}`), { folderId, title, coins, doneBy: null });
     document.getElementById("new-task-title").value = "";
     document.getElementById("new-task-coins").value = "";
   };
@@ -415,6 +454,7 @@
       [`tasks/${tId}/doneBy`]: currentUser,
       [`users/${currentUser}/coins`]: newCoins
     });
+    await addLog(`✅ <b>${currentUser}</b> hat „${task.title}“ erledigt (${task.coins >= 0 ? "+" : ""}${task.coins} 🪙)`);
   };
 
   window.toggleManageMode = function() {
@@ -439,7 +479,7 @@
     if (!name || !pass) return alert("Name und Passwort eingeben!");
 
     const pwHash = await hashPassword(pass);
-    await set(ref(db, `families/${currentFam}/users/${name}`), { role: role, coins: 0, hash: pwHash });
+    await set(ref(db, `families/${currentFam}/users/${name}`), { role, coins: 0, hash: pwHash });
     document.getElementById("add-user-name").value = "";
     document.getElementById("add-user-pass").value = "";
     alert("Konto für " + name + " erstellt!");
@@ -452,22 +492,8 @@
     const amount = parseFloat(document.getElementById("auto-amount").value);
     if (isNaN(amount)) return alert("Bitte Münz-Betrag eingeben!");
 
-    const id = "r_" + Date.now();
-    await set(ref(db, `families/${currentFam}/autoRules/${id}`), { day, time, user, amount, lastRun: "" });
+    await set(ref(db, `families/${currentFam}/autoRules/r_${Date.now()}`), { day, time, user, amount, lastRun: "" });
     document.getElementById("auto-amount").value = "";
-  };
-  window.giveCoins = async function() {
-    const user = document.getElementById("manual-coin-user").value;
-    const amount = parseFloat(document.getElementById("manual-coin-amount").value);
-    if (!user || isNaN(amount)) return alert("Bitte Namen und Münzen eingeben!");
-
-    const currentCoins = familyData.users[user].coins || 0;
-    const newCoins = Math.round((currentCoins + amount) * 100) / 100;
-
-    await update(ref(db, `families/${currentFam}/users/${user}`), {
-      coins: newCoins
-    });
-    document.getElementById("manual-coin-amount").value = "";
   };
 
   window.deleteRule = async function(rId) {
@@ -476,3 +502,4 @@
 </script>
 </body>
 </html>
+
