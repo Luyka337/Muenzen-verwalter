@@ -148,6 +148,12 @@
 </div>
 
 <div id="app-screen" class="hidden">
+    <!-- KAUF-BENACHRICHTIGUNG FÜR ELTERN -->
+  <div id="purchase-alert-box" class="box hidden" style="background-color:#FFD700; color:#000;">
+    <h2 style="margin-top:0;">🛒 NEUE EINKÄUFE IM SHOP!</h2>
+    <div id="purchase-alert-list"></div>
+  </div>
+
   <div id="minus-alert-box" class="box hidden" style="background-color:#FF4500; color:white;">
     <h2 style="margin-top:0;">🚨 ACHTUNG: KIND IM MINUS! 🚨</h2>
     <div id="minus-alert-list" style="font-size:18px; font-weight:bold;"></div>
@@ -400,12 +406,22 @@
   window.logout = function() { location.reload(); };
 
   window.changePassword = async function() {
-    const newPw = prompt("Neues Passwort eingeben:");
+    const oldPw = prompt("Bitte zuerst dein ALTES Passwort eingeben:");
+    if (!oldPw) return;
+
+    const oldHash = await hashPassword(oldPw);
+    if (oldHash !== familyData.users[currentUser].hash) {
+      return alert("❌ Das alte Passwort ist falsch!");
+    }
+
+    const newPw = prompt("Jetzt dein NEUES Passwort eingeben:");
     if (!newPw || !newPw.trim()) return;
-    const pwHash = await hashPassword(newPw.trim());
-    await update(ref(db, `families/${currentFam}/users/${currentUser}`), { hash: pwHash });
+
+    const newHash = await hashPassword(newPw.trim());
+    await update(ref(db, `families/${currentFam}/users/${currentUser}`), { hash: newHash });
     alert("✅ Passwort erfolgreich geändert!");
   };
+
 
   function getMondayKey() {
     const d = new Date();
@@ -482,7 +498,7 @@
       </div>`;
       autoUserSelect.innerHTML += `<option value="${u}">${u}</option>`;
       manualUserSelect.innerHTML += `<option value="${u}">${u}</option>`;
-      renderShop();
+      
 
     }
 
@@ -506,17 +522,23 @@
         if (task.doneBy && !isRecurring && !manageMode) continue;
 
         const checkboxHtml = (manageMode && currentRole === "eltern") ? `<input type="checkbox" class="manage-chk" value="${tId}"> ` : "";
+        const editTaskBtn = currentRole === "eltern" 
+          ? `<button class="gray" style="padding:4px 8px;" onclick="editTask('${tId}')">✏️</button>` 
+          : "";
+
         const actionBtns = task.doneBy 
-          ? `<span style="color:#32CD32; font-weight:bold;">✅ Erledigt von ${task.doneBy}</span>`
+          ? `<span style="color:#32CD32; font-weight:bold;">✅ Erledigt von ${task.doneBy}</span> ${editTaskBtn}`
           : `<div>
               <button onclick="completeTask('${tId}')">✅ Alleine (+${task.coins} 🪙)</button>
               <button class="orange" onclick="openShareModal('${tId}')">🤝 Teilen</button>
+              ${editTaskBtn}
             </div>`;
 
         tasksHtml += `<div class="task-item">
           <div>${checkboxHtml}<b>${task.title}</b><br><span class="coin-badge">${task.coins} 🪙</span></div>
           <div>${actionBtns}</div>
         </div>`;
+
       }
 
       const renameBtn = currentRole === "eltern" 
@@ -568,6 +590,8 @@
     logDiv.innerHTML = logKeys.length === 0 ? "Noch keine Einträge!" : logKeys.map(k => 
       `<div style="border-bottom:1px solid #888; padding:4px 0;"><b>[${logs[k].time}]</b> ${logs[k].text}</div>`
     ).join("");
+    renderShop();
+    renderPurchases();
   }
   window.openShareModal = function(tId) {
     shareTaskId = tId;
@@ -704,7 +728,7 @@
   window.deleteRule = async function(rId) {
     await set(ref(db, `families/${currentFam}/autoRules/${rId}`), null);
   };
-    function renderShop() {
+  function renderShop() {
     const shopDiv = document.getElementById("shop-container");
     if (!shopDiv) return;
     shopDiv.innerHTML = "";
@@ -718,8 +742,9 @@
 
     for (let rId of keys) {
       const item = rewards[rId];
-      const delBtn = currentRole === "eltern" 
-        ? `<button class="red" style="padding:4px 8px;" onclick="deleteReward('${rId}')">🗑️</button>` 
+      const adminBtns = currentRole === "eltern" 
+        ? `<button class="gray" style="padding:4px 8px;" onclick="editReward('${rId}')">✏️</button>
+           <button class="red" style="padding:4px 8px;" onclick="deleteReward('${rId}')">🗑️</button>` 
         : "";
 
       shopDiv.innerHTML += `<div class="task-item">
@@ -729,7 +754,7 @@
         </div>
         <div>
           <button onclick="buyReward('${rId}')">🛒 Einlösen</button>
-          ${delBtn}
+          ${adminBtns}
         </div>
       </div>`;
     }
@@ -746,6 +771,24 @@
     document.getElementById("new-reward-cost").value = "";
   };
 
+  window.editReward = async function(rId) {
+    if (currentRole !== "eltern") return;
+    const item = familyData.rewards?.[rId];
+    if (!item) return;
+
+    const newTitle = prompt("Neuer Name für die Belohnung:", item.title);
+    if (!newTitle || !newTitle.trim()) return;
+
+    const newCostStr = prompt("Neuer Preis in Münzen:", item.cost);
+    const newCost = parseFloat(newCostStr);
+    if (isNaN(newCost) || newCost <= 0) return alert("Ungültiger Preis!");
+
+    await update(ref(db, `families/${currentFam}/rewards/${rId}`), {
+      title: newTitle.trim(),
+      cost: newCost
+    });
+  };
+
   window.buyReward = async function(rId) {
     const item = familyData.rewards?.[rId];
     if (!item) return;
@@ -757,7 +800,13 @@
     if (!confirm(`Möchtest du „${item.title}“ wirklich für ${item.cost} 🪙 kaufen?`)) return;
 
     const newCoins = Math.round((currentCoins - parseFloat(item.cost)) * 100) / 100;
-    await update(ref(db, `families/${currentFam}/users/${currentUser}`), { coins: newCoins });
+    const now = new Date();
+    const timeStr = now.toLocaleDateString('de-DE') + " " + now.toTimeString().slice(0, 5);
+
+    await update(ref(db, `families/${currentFam}`), {
+      [`users/${currentUser}/coins`]: newCoins,
+      [`purchases/pur_${Date.now()}`]: { user: currentUser, title: item.title, cost: item.cost, time: timeStr }
+    });
     await addLog(`🎁 <b>${currentUser}</b> hat „${item.title}“ im Shop gekauft (-${item.cost} 🪙)`);
     alert(`🎉 Gekauft! Viel Spaß mit: ${item.title}`);
   };
@@ -766,6 +815,7 @@
     if (currentRole !== "eltern") return;
     await set(ref(db, `families/${currentFam}/rewards/${rId}`), null);
   };
+
 
 </script>
 </body>
