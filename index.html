@@ -133,7 +133,7 @@
   <button class="gray" id="theme-btn" onclick="toggleTheme()">🌙 Dark Mode</button>
 </div>
 
-<h1>🪙 MÜNZEN VERWALTER 🪙</h1>
+<h1>🪙 MÜNZEN VERWALTER v2 🪙</h1>
 <div id="auth-screen" class="box">
   <h2>🔑 Einloggen oder Familie starten</h2>
   <p><b>Familien-Name (ID):</b><br>
@@ -461,32 +461,33 @@
     if (needUpdate) await update(ref(db, 'families/' + currentFam), updates);
   }
 
+  const ranRulesNow = new Set();
+
   async function checkAutoRules() {
-    if (!familyData.autoRules) return;
+    if (!familyData || !familyData.autoRules) return;
     const now = new Date();
     const currentDay = now.getDay().toString();
     const currentTime = now.toTimeString().slice(0, 5);
-    const weekId = getWeekId();
+    const todayDate = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 
     for (let rId in familyData.autoRules) {
       const rule = familyData.autoRules[rId];
-      const lockKey = `${rId}_${weekId}`;
+      if (!rule) continue;
 
-      // 3-facher Schutz: Datenbank-Check + Sitzungs-Sperre + Exakter Wochentag
-      if (
-        rule.day === currentDay &&
-        currentTime >= rule.time &&
-        rule.lastRun !== weekId &&
-        !executedThisSession.has(lockKey)
-      ) {
-        executedThisSession.add(lockKey); // Sofort dauerhaft für diese Sitzung sperren!
+      // Wenn es heute (exactes Datum YYYY-MM-DD) schon gelaufen ist -> SOFORT überspringen!
+      if (rule.lastRunDate === todayDate || ranRulesNow.has(rId)) {
+        continue;
+      }
 
-        const userObj = familyData.users[rule.user];
+      if (rule.day === currentDay && currentTime >= rule.time) {
+        ranRulesNow.add(rId); // Sofort im Arbeitsspeicher sperren!
+
+        const userObj = familyData.users?.[rule.user];
         if (userObj) {
           const newCoins = Math.round(((userObj.coins || 0) + parseFloat(rule.amount)) * 100) / 100;
           await update(ref(db, 'families/' + currentFam), {
             [`users/${rule.user}/coins`]: newCoins,
-            [`autoRules/${rId}/lastRun`]: weekId
+            [`autoRules/${rId}/lastRunDate`]: todayDate
           });
           const minusHinweis = newCoins < 0 ? ` — 🚨 <b>${rule.user} ist jetzt im Minus (${newCoins} 🪙)!</b>` : "";
           await addLog(`⏰ Automatisch: <b>${rule.user}</b> hat ${rule.amount >= 0 ? "+" : ""}${rule.amount} 🪙 bekommen${minusHinweis}`);
@@ -494,6 +495,7 @@
       }
     }
   }
+
 
 
   function renderAll() {
@@ -729,7 +731,7 @@
     alert("Konto für " + name + " erstellt!");
   };
 
-    window.saveAutoRule = async function() {
+      window.saveAutoRule = async function() {
     const day = document.getElementById("auto-day").value;
     const time = document.getElementById("auto-time").value;
     const user = document.getElementById("auto-user").value;
@@ -737,12 +739,20 @@
     if (isNaN(amount)) return alert("Bitte Münz-Betrag eingeben!");
 
     const now = new Date();
+    const todayDate = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
     const isTodayAndPassed = (day === now.getDay().toString() && now.toTimeString().slice(0, 5) >= time);
-    const initialLastRun = isTodayAndPassed ? getWeekId() : "";
 
     await set(ref(db, `families/${currentFam}/autoRules/r_${Date.now()}`), { 
-      day, time, user, amount, lastRun: initialLastRun 
+      day, 
+      time, 
+      user, 
+      amount, 
+      lastRunDate: isTodayAndPassed ? todayDate : "" 
     });
+    document.getElementById("auto-amount").value = "";
+    alert("✅ Regel gespeichert!");
+  };
+
     document.getElementById("auto-amount").value = "";
     alert("✅ Regel gespeichert!");
   };
