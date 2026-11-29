@@ -816,6 +816,33 @@
     await set(ref(db, `families/${currentFam}/rewards/${rId}`), null);
   };
 
+  function renderPurchases() {
+    const pBox = document.getElementById("purchase-alert-box");
+    const pList = document.getElementById("purchase-alert-list");
+    if (!pBox || currentRole !== "eltern") return;
+
+    const purchases = familyData.purchases || {};
+    const keys = Object.keys(purchases);
+
+    if (keys.length === 0) {
+      pBox.classList.add("hidden");
+      return;
+    }
+
+    pList.innerHTML = keys.map(pId => {
+      const p = purchases[pId];
+      return `<div style="display:flex; justify-content:space-between; align-items:center; background:#FFF; border:2px solid #000; padding:6px 10px; margin:5px 0;">
+        <span>🎁 <b>${p.user}</b> hat <b>„${p.title}“</b> (${p.cost} 🪙) gekauft! <small>[${p.time}]</small></span>
+        <button class="red" style="padding:2px 8px;" onclick="dismissPurchase('${pId}')">X</button>
+      </div>`;
+    }).join("");
+    pBox.classList.remove("hidden");
+  }
+
+  window.dismissPurchase = async function(pId) {
+    if (currentRole !== "eltern") return;
+    await set(ref(db, `families/${currentFam}/purchases/${pId}`), null);
+  };
 
 </script>
 </body>
