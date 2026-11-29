@@ -843,6 +843,23 @@
     if (currentRole !== "eltern") return;
     await set(ref(db, `families/${currentFam}/purchases/${pId}`), null);
   };
+  window.editTask = async function(tId) {
+    if (currentRole !== "eltern") return;
+    const task = familyData.tasks?.[tId];
+    if (!task) return;
+
+    const newTitle = prompt("Neuer Name für die Aufgabe:", task.title);
+    if (!newTitle || !newTitle.trim()) return;
+
+    const newCoinsStr = prompt("Neue Münzen für die Aufgabe:", task.coins);
+    const newCoins = parseFloat(newCoinsStr);
+    if (isNaN(newCoins)) return alert("Ungültige Zahl!");
+
+    await update(ref(db, `families/${currentFam}/tasks/${tId}`), {
+      title: newTitle.trim(),
+      coins: newCoins
+    });
+  };
 
 </script>
 </body>
