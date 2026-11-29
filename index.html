@@ -458,29 +458,41 @@
     if (needUpdate) await update(ref(db, 'families/' + currentFam), updates);
   }
 
-  async function checkAutoRules() {
-    if (!familyData.autoRules) return;
-    const now = new Date();
-    const currentDay = now.getDay().toString();
-    const currentTime = now.toTimeString().slice(0, 5);
-    const weekKey = getMondayKey();
+    let isCheckingAuto = false;
 
-    for (let rId in familyData.autoRules) {
-      const rule = familyData.autoRules[rId];
-      if (rule.day === currentDay && currentTime >= rule.time && rule.lastRun !== weekKey) {
-        const userObj = familyData.users[rule.user];
-        if (userObj) {
-          const newCoins = Math.round(((userObj.coins || 0) + parseFloat(rule.amount)) * 100) / 100;
-          await update(ref(db, 'families/' + currentFam), {
-            [`users/${rule.user}/coins`]: newCoins,
-            [`autoRules/${rId}/lastRun`]: weekKey
-          });
-          const minusHinweis = newCoins < 0 ? ` — 🚨 <b>${rule.user} ist jetzt im Minus (${newCoins} 🪙)!</b>` : "";
-          await addLog(`⏰ Automatisch: <b>${rule.user}</b> hat ${rule.amount >= 0 ? "+" : ""}${rule.amount} 🪙 bekommen${minusHinweis}`);
+  async function checkAutoRules() {
+    if (!familyData.autoRules || isCheckingAuto) return;
+    isCheckingAuto = true;
+
+    try {
+      const now = new Date();
+      const currentDay = now.getDay().toString();
+      const currentTime = now.toTimeString().slice(0, 5);
+      const weekKey = getMondayKey();
+
+      for (let rId in familyData.autoRules) {
+        const rule = familyData.autoRules[rId];
+        // Nur ausführen, wenn EXAKT heute der Wochentag ist, die Uhrzeit erreicht wurde UND es diese Woche noch nicht lief!
+        if (rule.day === currentDay && currentTime >= rule.time && rule.lastRun !== weekKey) {
+          // Sofort lokal merken, damit es kein zweites Mal ausgelöst wird!
+          rule.lastRun = weekKey;
+          const userObj = familyData.users[rule.user];
+          if (userObj) {
+            const newCoins = Math.round(((userObj.coins || 0) + parseFloat(rule.amount)) * 100) / 100;
+            await update(ref(db, 'families/' + currentFam), {
+              [`users/${rule.user}/coins`]: newCoins,
+              [`autoRules/${rId}/lastRun`]: weekKey
+            });
+            const minusHinweis = newCoins < 0 ? ` — 🚨 <b>${rule.user} ist jetzt im Minus (${newCoins} 🪙)!</b>` : "";
+            await addLog(`⏰ Automatisch: <b>${rule.user}</b> hat ${rule.amount >= 0 ? "+" : ""}${rule.amount} 🪙 bekommen${minusHinweis}`);
+          }
         }
       }
+    } finally {
+      isCheckingAuto = false;
     }
   }
+
   function renderAll() {
     const sb = document.getElementById("scoreboard");
     const autoUserSelect = document.getElementById("auto-user");
@@ -714,16 +726,24 @@
     alert("Konto für " + name + " erstellt!");
   };
 
-  window.saveAutoRule = async function() {
+    window.saveAutoRule = async function() {
     const day = document.getElementById("auto-day").value;
     const time = document.getElementById("auto-time").value;
     const user = document.getElementById("auto-user").value;
     const amount = parseFloat(document.getElementById("auto-amount").value);
     if (isNaN(amount)) return alert("Bitte Münz-Betrag eingeben!");
 
-    await set(ref(db, `families/${currentFam}/autoRules/r_${Date.now()}`), { day, time, user, amount, lastRun: "" });
+    const now = new Date();
+    const isTodayAndPassed = (day === now.getDay().toString() && now.toTimeString().slice(0, 5) >= time);
+    const initialLastRun = isTodayAndPassed ? getMondayKey() : "";
+
+    await set(ref(db, `families/${currentFam}/autoRules/r_${Date.now()}`), { 
+      day, time, user, amount, lastRun: initialLastRun 
+    });
     document.getElementById("auto-amount").value = "";
+    alert("✅ Regel gespeichert!");
   };
+
 
   window.deleteRule = async function(rId) {
     await set(ref(db, `families/${currentFam}/autoRules/${rId}`), null);
