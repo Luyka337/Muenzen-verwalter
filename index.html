@@ -586,7 +586,9 @@
       for (let tId of sortedTaskIds) {
         const task = tasks[tId];
         if (task.folderId !== fId) continue;
-        if (task.doneBy && !folder.isDaily && !manageMode) continue;
+        const isRepeating = folder.isDaily || folder.resetType === "daily" || folder.resetType === "weekly";
+        if (task.doneBy && !isRepeating && !manageMode) continue;
+
 
         const checkboxHtml = (manageMode && currentRole === "eltern")
           ? '<input type="checkbox" class="manage-chk" value="' + tId + '"> ' : '';
