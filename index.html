@@ -3,14 +3,29 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Familien Münzen & Aufgaben!!!</title>
+<title>Münzen Verwalter</title>
+<link rel="icon" type="image/x-icon" href="favicon.png">
+  
 <style>
   :root {
     --bg: #87CEEB;
     --box-bg: #FFF;
-    --log-bg: #F8F8FF;
-    --border: #000;
     --text: #000;
+    --border: #000;
+    --folder-bg: #FFFACD;
+    --task-bg: #E0FFFF;
+    --log-bg: #F5F5F5;
+    --parent-bg: #FFF0F5;
+  }
+  body.dark {
+    --bg: #1a1a2e;
+    --box-bg: #16213e;
+    --text: #f1f1f1;
+    --border: #00d4ff;
+    --folder-bg: #0f3460;
+    --task-bg: #1f4068;
+    --log-bg: #1b1b2f;
+    --parent-bg: #2a1a3a;
   }
   body {
     font-family: "Comic Sans MS", "Chalkboard SE", sans-serif;
@@ -18,13 +33,21 @@
     color: var(--text);
     margin: 0;
     padding: 15px;
+    transition: 0.2s;
+  }
+  .top-bar {
+    display: flex;
+    justify-content: flex-start;
+    margin-bottom: 10px;
   }
   h1 {
     background-color: #FFD700;
+    color: #000;
     border: 4px solid var(--border);
     padding: 10px;
     text-align: center;
     box-shadow: 5px 5px 0px var(--border);
+    margin-top: 5px;
   }
   .box {
     background-color: var(--box-bg);
@@ -37,8 +60,9 @@
     font-family: inherit;
     font-weight: bold;
     background-color: #32CD32;
+    color: #000;
     border: 3px solid var(--border);
-    padding: 8px 12px;
+    padding: 6px 10px;
     cursor: pointer;
     box-shadow: 3px 3px 0px var(--border);
     margin: 3px;
@@ -49,11 +73,13 @@
   }
   button.red { background-color: #FF6347; color: white; }
   button.blue { background-color: #1E90FF; color: white; }
-  button.orange { background-color: #FFA500; color: black; }
-  button.gray { background-color: #DDD; color: black; }
+  button.gray { background-color: #DDD; color: #000; }
+  button.orange { background-color: #FFA500; color: #000; }
   input, select {
     font-family: inherit;
     border: 3px solid var(--border);
+    background-color: var(--box-bg);
+    color: var(--text);
     padding: 6px;
     margin: 4px 0;
   }
@@ -64,77 +90,84 @@
     padding: 2px 8px;
     font-weight: bold;
     border-radius: 10px;
-    display: inline-block;
-    margin-top: 3px;
   }
   .folder {
-    background-color: #FFFACD;
-    color: #000;
+    background-color: var(--folder-bg);
     border: 3px dashed var(--border);
     padding: 10px;
-    margin-top: 10px;
+    margin-top: 12px;
+  }
+  .task-grid {
+    display: grid;
+    grid-template-columns: repeat(1, 1fr);
+    gap: 10px;
+    margin-top: 8px;
+  }
+  .task-grid.cols-2 { grid-template-columns: repeat(2, 1fr); }
+  .task-grid.cols-3 { grid-template-columns: repeat(3, 1fr); }
+  @media (max-width: 600px) {
+    .task-grid.cols-2, .task-grid.cols-3 { grid-template-columns: repeat(1, 1fr); }
   }
   .task-item {
-    background: #E0FFFF;
-    color: #000;
+    background: var(--task-bg);
     border: 2px solid var(--border);
-    padding: 8px;
-    margin: 6px 0;
+    padding: 10px;
     display: flex;
+    flex-direction: column;
     justify-content: space-between;
-    align-items: center;
-    flex-wrap: wrap;
     gap: 8px;
   }
-  .modal-backdrop {
+  .hidden { display: none !important; }
+  .modal-overlay {
     position: fixed;
-    top: 0; left: 0; right: 0; bottom: 0;
+    top: 0; left: 0; width: 100%; height: 100%;
     background: rgba(0,0,0,0.6);
     display: flex;
     justify-content: center;
     align-items: center;
     z-index: 999;
   }
-  .hidden { display: none !important; }
 </style>
 </head>
 <body>
-<h1>🪙 MEGA FAMILIEN MÜNZEN MANAGER 🪙</h1>
 
+<div class="top-bar">
+  <button class="gray" id="theme-btn" onclick="toggleTheme()">🌙 Dark Mode</button>
+</div>
+
+<h1>🪙 MÜNZEN VERWALTER v2 🪙</h1>
 <div id="auth-screen" class="box">
   <h2>🔑 Einloggen oder Familie starten</h2>
-  <p><b>Familien-Name (ID):</b> <small>(Für Supporter leer lassen)</small><br>
+  <p><b>Familien-Name (ID):</b><br>
   <input type="text" id="fam-id" placeholder="z.B. FamilieMueller"></p>
   <p><b>Dein Name (Benutzer):</b><br>
   <input type="text" id="user-name" placeholder="z.B. Mama oder Max"></p>
   <p><b>Passwort:</b><br>
   <input type="password" id="user-pass" placeholder="Geheimes Passwort"></p>
-  
   <button onclick="login()">🚀 Einloggen</button>
   <button class="blue" onclick="registerFamily()">✨ Neue Familie als ELTERN erstellen</button>
-  <hr>
-  <button class="gray" onclick="supporterAuth()">🎧 Als SUPPORTER einloggen / Konto anlegen</button>
   <p id="auth-msg" style="color:red; font-weight:bold;"></p>
 </div>
 
-<div id="supporter-screen" class="hidden">
-  <div class="box" style="background:#FFD700; color:#000;">
-    <div style="display:flex; justify-content:space-between; align-items:center;">
-      <span>🎧 Hallo Supporter <b id="supporter-name-display"></b>!</span>
-      <button class="red" onclick="logout()">Ausloggen</button>
-    </div>
-  </div>
-  <div class="box">
-    <h2>🎫 Alle offenen Support-Tickets der Familien</h2>
-    <div id="supporter-tickets-list">Lade Tickets...</div>
-  </div>
-</div>
-
 <div id="app-screen" class="hidden">
+    <!-- KAUF-BENACHRICHTIGUNG FÜR ELTERN -->
+  <div id="purchase-alert-box" class="box hidden" style="background-color:#FFD700; color:#000;">
+    <h2 style="margin-top:0;">🛒 NEUE EINKÄUFE IM SHOP!</h2>
+    <div id="purchase-alert-list"></div>
+  </div>
+
+  <div id="minus-alert-box" class="box hidden" style="background-color:#FF4500; color:white;">
+    <h2 style="margin-top:0;">🚨 ACHTUNG: KIND IM MINUS! 🚨</h2>
+    <div id="minus-alert-list" style="font-size:18px; font-weight:bold;"></div>
+  </div>
+
   <div class="box" style="background:#98FB98; color:#000;">
-    <div style="display:flex; justify-content:space-between; align-items:center;">
+    <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px;">
       <span>Hallo <b id="current-user-display"></b> (<span id="current-role-display"></span>)!</span>
-      <button class="red" onclick="logout()">Ausloggen</button>
+      <div>
+        <button class="blue" onclick="changePassword()">🔑 Passwort ändern</button>
+        <button class="red" onclick="logout()">Ausloggen</button>
+      </div>
     </div>
   </div>
 
@@ -144,35 +177,69 @@
   </div>
 
   <div class="box">
-    <div style="display:flex; justify-content:space-between; align-items:center;">
-      <h2>📋 Aufgaben-Liste (A–Z)</h2>
-      <button id="manage-btn" class="gray hidden" onclick="toggleManageMode()">⋮ Verwalten</button>
+    <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px;">
+      <h2 style="margin:0;">📋 Aufgaben-Liste</h2>
+      <div>
+        <span>Ansicht: </span>
+        <button class="gray" onclick="setCols(1)">1er</button>
+        <button class="gray" onclick="setCols(2)">2er</button>
+        <button class="gray" onclick="setCols(3)">3er</button>
+        <button id="manage-btn" class="gray hidden" onclick="toggleManageMode()">⋮ Verwalten</button>
+      </div>
     </div>
 
-    <div id="manage-bar" class="hidden" style="background:#FFE4E1; color:#000; border:2px solid var(--border); padding:10px; margin-bottom:10px;">
-      <b>🛠️ Verwaltungs-Modus aktiv!</b><br>
+    <div id="manage-bar" class="hidden" style="background:#FFE4E1; color:#000; border:2px solid #000; padding:10px; margin-top:10px;">
+      <b>🛠️ Verwaltungs-Modus (Nur Eltern):</b><br>
       <button class="red" onclick="deleteSelectedTasks()">🗑️ Ausgewählte Aufgaben löschen</button>
       <button class="gray" onclick="toggleManageMode()">Fertig</button>
     </div>
 
-    <div id="parent-task-controls" class="hidden" style="background:#F0F8FF; color:#000; border:2px solid var(--border); padding:10px; margin-bottom:15px;">
+    <div id="parent-task-controls" class="hidden" style="border:2px solid var(--border); padding:10px; margin-top:12px;">
       <h3>➕ Neue Aufgabe / Ordner (Nur Eltern)</h3>
       <input type="text" id="new-folder-name" placeholder="Neuer Ordnername...">
+      <select id="new-folder-type">
+        <option value="normal">Normaler Ordner</option>
+        <option value="daily">Täglich neu</option>
+        <option value="weekly">Wöchentlich neu (Montags)</option>
+      </select>
       <button class="blue" onclick="addFolder()">📁 Ordner erstellen</button>
       <hr>
       <select id="task-folder-select"></select>
       <input type="text" id="new-task-title" placeholder="Was muss gemacht werden?">
       <input type="number" step="0.01" id="new-task-coins" placeholder="Münzen (z.B. 1.5)" style="width:130px;">
-      <input type="text" id="new-task-desc" placeholder="Anleitung (optional)..." style="width:200px;">
       <button onclick="addTask()">✅ Aufgabe hinzufügen</button>
     </div>
 
     <div id="folders-container"></div>
   </div>
+    <!-- BELOHNUNGS-SHOP -->
+  <div class="box" style="background: var(--folder-bg);">
+    <h2>🎁 Belohnungs-Shop</h2>
+    
+    <!-- Eltern: Neue Belohnung erstellen -->
+    <div id="parent-shop-controls" class="hidden" style="border:2px solid var(--border); padding:10px; margin-bottom:12px; background:var(--box-bg);">
+      <h3>➕ Neue Belohnung einstellen (Nur Eltern)</h3>
+      <input type="text" id="new-reward-title" placeholder="z.B. 30 Min extra zocken">
+      <input type="number" step="0.01" id="new-reward-cost" placeholder="Preis in Münzen" style="width:140px;">
+      <button class="blue" onclick="addReward()">🎁 In den Shop stellen</button>
+    </div>
 
-  <div id="parent-panel" class="box hidden" style="background:#FFF0F5; color:#000;">
+    <div id="shop-container" class="task-grid cols-2"></div>
+  </div>
+
+
+  <div class="box" style="background:var(--log-bg);">
+    <h2>📜 Münzen-Protokoll (Letzte 20 Einträge)</h2>
+    <div id="history-log" style="max-height:200px; overflow-y:auto; font-size:14px;">Noch keine Einträge!</div>
+  </div>
+
+  <div id="parent-panel" class="box hidden" style="background:var(--parent-bg);">
     <h2>👑 Eltern-Zentrale</h2>
-
+    <h3>💸 Einfach so Münzen geben / abziehen</h3>
+    <p>Für: <select id="manual-coin-user"></select> 
+    Betrag: <input type="number" step="0.01" id="manual-coin-amount" placeholder="z.B. 5 oder -2.5" style="width:120px;">
+    <button onclick="giveCoins()">🪙 Münzen buchen</button></p>
+    <hr>
     <h3>👨‍👩‍👧‍👦 Konto hinzufügen</h3>
     <input type="text" id="add-user-name" placeholder="Name (z.B. Tim)">
     <input type="password" id="add-user-pass" placeholder="Passwort">
@@ -181,9 +248,7 @@
       <option value="eltern">Eltern</option>
     </select>
     <button onclick="addUser()">➕ Konto erstellen</button>
-
     <hr>
-
     <h3>⏰ Automatische Münzen (Taschengeld / Abzug)</h3>
     <p>Jeden <select id="auto-day">
       <option value="1">Montag</option>
@@ -199,30 +264,15 @@
     <button class="blue" onclick="saveAutoRule()">💾 Regel speichern</button>
     <div id="auto-rules-list" style="margin-top:10px;"></div>
   </div>
-
-  <div class="box" style="background: var(--log-bg);">
-    <h2>📜 Letzte Aktivitäten</h2>
-    <div id="activity-log">Noch keine Aktivitäten.</div>
-  </div>
-
-  <div class="box" style="background: var(--log-bg);">
-    <h2>🎫 Support-Tickets (Hilfe & Fragen an den Supporter)</h2>
-    <div style="margin-bottom:12px;">
-      <input type="text" id="ticket-subject" placeholder="Betreff (z.B. Frage zu Münzen)" style="width:220px;">
-      <input type="text" id="ticket-msg" placeholder="Deine Nachricht an den Supporter..." style="width:280px;">
-      <button class="blue" onclick="createTicket()">📩 Ticket absenden</button>
-    </div>
-    <div id="tickets-list">Keine offenen Tickets beim Supporter!</div>
-  </div>
 </div>
 
-<div id="share-modal" class="modal-backdrop hidden">
+<!-- MODAL ZUM AUFGABE TEILEN -->
+<div id="share-modal" class="modal-overlay hidden">
   <div class="box" style="max-width:350px; width:90%;">
-    <h3>🤝 Aufgabe teilen</h3>
-    <p>Wer hat alles mitgeholfen? Die Münzen (inkl. Faktor) werden gerecht aufgeteilt:</p>
-    <div id="share-users-list"></div>
-    <br>
-    <button onclick="confirmShareTask()">✅ Bestätigen</button>
+    <h3>🤝 Aufgabe fair teilen</h3>
+    <p id="share-task-info"></p>
+    <div id="share-users-list" style="margin:10px 0;"></div>
+    <button onclick="confirmShareTask()">✅ Fair aufteilen & Erledigen</button>
     <button class="red" onclick="closeShareModal()">Abbrechen</button>
   </div>
 </div>
@@ -234,8 +284,6 @@
     databaseURL: "https://zeitverwaltung-e2c3f-default-rtdb.europe-west1.firebasedatabase.app/"
   };
 
-  const SUPPASS_HASH = "fab43bd93e71d650b56aead9ef40ccb806c60df85d41522473bb883385e8520f";
-
   const app = initializeApp(firebaseConfig);
   const db = getDatabase(app);
 
@@ -244,7 +292,26 @@
   let currentRole = "";
   let familyData = null;
   let manageMode = false;
+  let gridCols = parseInt(localStorage.getItem("mv_cols") || "1");
   let shareTaskId = null;
+
+  // Dark Mode laden
+  if (localStorage.getItem("mv_dark") === "1") {
+    document.body.classList.add("dark");
+    document.getElementById("theme-btn").innerText = "☀️ White Mode";
+  }
+
+  window.toggleTheme = function() {
+    const isDark = document.body.classList.toggle("dark");
+    localStorage.setItem("mv_dark", isDark ? "1" : "0");
+    document.getElementById("theme-btn").innerText = isDark ? "☀️ White Mode" : "🌙 Dark Mode";
+  };
+
+  window.setCols = function(n) {
+    gridCols = n;
+    localStorage.setItem("mv_cols", n);
+    renderAll();
+  };
 
   async function hashPassword(pw) {
     const encoder = new TextEncoder();
@@ -252,6 +319,12 @@
     const hashBuffer = await crypto.subtle.digest('SHA-256', data);
     const hashArray = Array.from(new Uint8Array(hashBuffer));
     return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+  }
+
+  async function addLog(text) {
+    const now = new Date();
+    const timeStr = now.toLocaleDateString('de-DE') + " " + now.toTimeString().slice(0, 5);
+    await set(ref(db, `families/${currentFam}/logs/log_${Date.now()}`), { time: timeStr, text });
   }
 
   function showMsg(txt) {
@@ -262,22 +335,23 @@
     const fam = document.getElementById("fam-id").value.trim();
     const user = document.getElementById("user-name").value.trim();
     const pass = document.getElementById("user-pass").value;
-    if (!fam || !user || !pass) return showMsg("Bitte alle drei Felder ausfüllen!");
+    if (!fam || !user || !pass) return showMsg("Bitte alles ausfüllen!");
 
     const famRef = ref(db, 'families/' + fam);
     const snap = await get(famRef);
     if (snap.exists()) return showMsg("Familien-Name gibt es schon!");
 
     const pwHash = await hashPassword(pass);
-    const initialData = {
+    await set(famRef, {
       users: { [user]: { role: "eltern", coins: 0, hash: pwHash } },
-      folders: { "daily": { name: "Tägliche Aufgaben", isDaily: true, order: 0 } },
+      folders: {
+        "daily": { name: "Tägliche Aufgaben", resetType: "daily" },
+        "weekly": { name: "Wöchentliche Aufgaben", resetType: "weekly" }
+      },
       tasks: {},
       autoRules: {},
-      logs: []
-    };
-
-    await set(famRef, initialData);
+      logs: {}
+    });
     startSession(fam, user, "eltern");
   };
 
@@ -285,7 +359,7 @@
     const fam = document.getElementById("fam-id").value.trim();
     const user = document.getElementById("user-name").value.trim();
     const pass = document.getElementById("user-pass").value;
-    if (!fam || !user || !pass) return showMsg("Bitte Familie, Name und Passwort eingeben!");
+    if (!fam || !user || !pass) return showMsg("Bitte alles ausfüllen!");
 
     const snap = await get(ref(db, 'families/' + fam));
     if (!snap.exists()) return showMsg("Familie nicht gefunden!");
@@ -300,6 +374,13 @@
   };
 
   function startSession(fam, user, role) {
+        if (role === "eltern") {
+      document.getElementById("parent-task-controls").classList.remove("hidden");
+      document.getElementById("parent-panel").classList.remove("hidden");
+      document.getElementById("manage-btn").classList.remove("hidden");
+      document.getElementById("parent-shop-controls").classList.remove("hidden"); // <-- DIESE ZEILE NEU!
+    }
+
     currentFam = fam;
     currentUser = user;
     currentRole = role;
@@ -315,195 +396,129 @@
       document.getElementById("manage-btn").classList.remove("hidden");
     }
 
-    listenFamilyTickets();
-
     onValue(ref(db, 'families/' + currentFam), (snapshot) => {
       familyData = snapshot.val();
       if (!familyData) return;
-      checkDailyReset();
+      checkResets();
       checkAutoRules();
       renderAll();
     });
   }
 
-  window.logout = function() {
-    location.reload();
-  };
+  window.logout = function() { location.reload(); };
 
-  window.supporterAuth = async function() {
-    const user = document.getElementById("user-name").value.trim();
-    const pass = document.getElementById("user-pass").value;
-    if (!user || !pass) return showMsg("Für Supporter bitte 'Dein Name' und 'Passwort' ausfüllen!");
+  window.changePassword = async function() {
+    const oldPw = prompt("Bitte zuerst dein ALTES Passwort eingeben:");
+    if (!oldPw) return;
 
-    const pwHash = await hashPassword(pass);
-    const supRef = ref(db, 'supporters/' + user);
-    const snap = await get(supRef);
-
-    if (snap.exists()) {
-      if (snap.val().hash !== pwHash) return showMsg("Falsches Supporter-Passwort!");
-      openSupporterPanel(user);
-    } else {
-      const supPassInput = prompt("🔒 Geheimes Supporter-Master-Passwort (SUPPASS) eingeben:");
-      if (!supPassInput) return;
-
-      const inputHash = await hashPassword(supPassInput);
-      if (inputHash !== SUPPASS_HASH) {
-        return showMsg("❌ Falsches Supporter-Master-Passwort! Zugriff verweigert.");
-      }
-
-      await set(supRef, { hash: pwHash });
-      alert("Supporter-Konto erfolgreich erstellt!");
-      openSupporterPanel(user);
+    const oldHash = await hashPassword(oldPw);
+    if (oldHash !== familyData.users[currentUser].hash) {
+      return alert("❌ Das alte Passwort ist falsch!");
     }
+
+    const newPw = prompt("Jetzt dein NEUES Passwort eingeben:");
+    if (!newPw || !newPw.trim()) return;
+
+    const newHash = await hashPassword(newPw.trim());
+    await update(ref(db, `families/${currentFam}/users/${currentUser}`), { hash: newHash });
+    alert("✅ Passwort erfolgreich geändert!");
   };
 
-  function openSupporterPanel(supName) {
-    document.getElementById("auth-screen").classList.add("hidden");
-    document.getElementById("supporter-screen").classList.remove("hidden");
-    document.getElementById("supporter-name-display").innerText = supName;
 
-    onValue(ref(db, 'supportTickets'), (snapshot) => {
-      const allTickets = snapshot.val() || {};
-      const listDiv = document.getElementById("supporter-tickets-list");
-      const keys = Object.keys(allTickets).sort().reverse();
+  const executedThisSession = new Set();
 
-      if (keys.length === 0) {
-        listDiv.innerHTML = "Keine offenen Tickets vorhanden! 🎉";
-        return;
-      }
-
-      listDiv.innerHTML = keys.map(id => {
-        const t = allTickets[id];
-        const replyHtml = t.reply
-          ? '<div style="background:#98FB98; color:#000; padding:6px; margin-top:6px; border:2px solid var(--border);"><b>🎧 Deine Antwort:</b> ' + t.reply + '</div>'
-          : '';
-        return '<div style="border:3px solid var(--border); background:var(--box-bg); padding:10px; margin:10px 0;">' +
-          '<div><b>🏠 Familie:</b> ' + t.fam + ' | <b>👤 Von:</b> ' + t.user + ' <small>(' + t.time + ')</small></div>' +
-          '<div style="margin-top:4px;"><b>🎫 ' + t.subject + ':</b> ' + t.msg + '</div>' +
-          replyHtml +
-          '<div style="margin-top:8px;">' +
-            '<button class="blue" onclick="supporterReply(\'' + id + '\')">💬 Antworten</button> ' +
-            '<button class="red" onclick="supporterClose(\'' + id + '\')">🗑️ Ticket schließen</button>' +
-          '</div></div>';
-      }).join("");
-    });
-  }
-
-  window.supporterReply = async function(id) {
-    const snap = await get(ref(db, 'supportTickets/' + id));
-    if (!snap.exists()) return;
-    const answer = prompt("Antwort an " + snap.val().user + " (" + snap.val().fam + "):", snap.val().reply || "");
-    if (answer !== null) {
-      await update(ref(db, 'supportTickets/' + id), { reply: answer.trim() });
-    }
-  };
-
-  window.supporterClose = async function(id) {
-    if (confirm("Ticket wirklich schließen und löschen?")) {
-      await set(ref(db, 'supportTickets/' + id), null);
-    }
-  };
-
-  function listenFamilyTickets() {
-    onValue(ref(db, 'supportTickets'), (snapshot) => {
-      const tDiv = document.getElementById("tickets-list");
-      if (!tDiv) return;
-      const allTickets = snapshot.val() || {};
-      const famKeys = Object.keys(allTickets)
-        .filter(id => allTickets[id].fam === currentFam)
-        .sort()
-        .reverse();
-
-      if (famKeys.length === 0) {
-        tDiv.innerHTML = "Keine offenen Tickets beim Supporter!";
-        return;
-      }
-
-      tDiv.innerHTML = famKeys.map(id => {
-        const t = allTickets[id];
-        const replyHtml = t.reply
-          ? '<div style="background:#98FB98; color:#000; padding:6px; margin-top:6px; border:2px solid var(--border);"><b>🎧 Antwort vom Supporter:</b> ' + t.reply + '</div>'
-          : '<div style="font-size:13px; opacity:0.7; margin-top:4px;">⏳ Wartet auf Antwort vom Supporter...</div>';
-
-        return '<div style="border:2px solid var(--border); background:var(--box-bg); padding:10px; margin:8px 0;">' +
-          '<div><b>🎫 ' + t.subject + '</b> <small>(von <b>' + t.user + '</b> am ' + t.time + ')</small></div>' +
-          '<div style="margin-top:4px;">' + t.msg + '</div>' +
-          replyHtml + '</div>';
-      }).join("");
-    });
-  }
-
-  window.createTicket = async function() {
-    const subject = document.getElementById("ticket-subject").value.trim();
-    const msg = document.getElementById("ticket-msg").value.trim();
-    if (!subject || !msg) return alert("Bitte Betreff und Nachricht eingeben!");
-
+  function getWeekId() {
     const now = new Date();
-    const timeStr = now.toLocaleDateString('de-DE') + " " + now.toTimeString().slice(0, 5);
-    await set(ref(db, 'supportTickets/tic_' + Date.now()), {
-      fam: currentFam, user: currentUser, subject: subject, msg: msg, reply: "", time: timeStr
-    });
-    document.getElementById("ticket-subject").value = "";
-    document.getElementById("ticket-msg").value = "";
-    alert("Dein Ticket wurde an den Supporter geschickt!");
-  };
-  async function addLog(text) {
-    const logs = Array.isArray(familyData.logs) ? [...familyData.logs] : [];
-    const time = new Date().toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
-    logs.unshift("[" + time + "] " + text);
-    if (logs.length > 25) logs.pop();
-    await update(ref(db, 'families/' + currentFam), { logs: logs });
+    const startOfYear = new Date(now.getFullYear(), 0, 1);
+    const days = Math.floor((now - startOfYear) / 86400000);
+    const weekNumber = Math.ceil((days + startOfYear.getDay() + 1) / 7);
+    return `${now.getFullYear()}-W${weekNumber}`;
   }
 
-  async function checkDailyReset() {
-    const today = new Date().toISOString().split('T')[0];
+  async function checkResets() {
+    const now = new Date();
+    const today = `${now.getFullYear()}-${now.getMonth() + 1}-${now.getDate()}`;
+    const weekId = getWeekId();
+    const updates = {};
+    let needUpdate = false;
+
     if (familyData.lastReset !== today) {
-      const updates = { lastReset: today };
-      if (familyData.tasks) {
-        for (let tId in familyData.tasks) {
-          const task = familyData.tasks[tId];
-          const folder = familyData.folders && familyData.folders[task.folderId];
-          if (folder && folder.isDaily) {
-            updates['tasks/' + tId + '/doneBy'] = null;
-          }
-        }
+      updates['lastReset'] = today;
+      needUpdate = true;
+      for (let tId in (familyData.tasks || {})) {
+        const f = familyData.folders?.[familyData.tasks[tId].folderId];
+        if (f && (f.isDaily || f.resetType === "daily")) updates[`tasks/${tId}/doneBy`] = null;
       }
-      await update(ref(db, 'families/' + currentFam), updates);
     }
+
+    if (familyData.lastWeeklyReset !== weekId) {
+      updates['lastWeeklyReset'] = weekId;
+      needUpdate = true;
+      for (let tId in (familyData.tasks || {})) {
+        const f = familyData.folders?.[familyData.tasks[tId].folderId];
+        if (f && f.resetType === "weekly") updates[`tasks/${tId}/doneBy`] = null;
+      }
+    }
+
+    if (needUpdate) await update(ref(db, 'families/' + currentFam), updates);
   }
+
+  const ranRulesNow = new Set();
 
   async function checkAutoRules() {
-    if (!familyData.autoRules) return;
+    if (!familyData || !familyData.autoRules) return;
     const now = new Date();
     const currentDay = now.getDay().toString();
     const currentTime = now.toTimeString().slice(0, 5);
-    const weekKey = now.getFullYear() + "-W" + Math.ceil(now.getDate() / 7) + "-" + now.getMonth();
+    const todayDate = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 
     for (let rId in familyData.autoRules) {
       const rule = familyData.autoRules[rId];
-      if (rule.day === currentDay && currentTime >= rule.time && rule.lastRun !== weekKey) {
-        const userObj = familyData.users[rule.user];
+      if (!rule) continue;
+
+      // Wenn es heute (exactes Datum YYYY-MM-DD) schon gelaufen ist -> SOFORT überspringen!
+      if (rule.lastRunDate === todayDate || ranRulesNow.has(rId)) {
+        continue;
+      }
+
+      if (rule.day === currentDay && currentTime >= rule.time) {
+        ranRulesNow.add(rId); // Sofort im Arbeitsspeicher sperren!
+
+        const userObj = familyData.users?.[rule.user];
         if (userObj) {
           const newCoins = Math.round(((userObj.coins || 0) + parseFloat(rule.amount)) * 100) / 100;
           await update(ref(db, 'families/' + currentFam), {
-            ['users/' + rule.user + '/coins']: newCoins,
-            ['autoRules/' + rId + '/lastRun']: weekKey
+            [`users/${rule.user}/coins`]: newCoins,
+            [`autoRules/${rId}/lastRunDate`]: todayDate
           });
+          const minusHinweis = newCoins < 0 ? ` — 🚨 <b>${rule.user} ist jetzt im Minus (${newCoins} 🪙)!</b>` : "";
+          await addLog(`⏰ Automatisch: <b>${rule.user}</b> hat ${rule.amount >= 0 ? "+" : ""}${rule.amount} 🪙 bekommen${minusHinweis}`);
         }
       }
     }
   }
+
+
+
   function renderAll() {
     const sb = document.getElementById("scoreboard");
     const autoUserSelect = document.getElementById("auto-user");
+    const manualUserSelect = document.getElementById("manual-coin-user");
     sb.innerHTML = "";
     autoUserSelect.innerHTML = "";
+    manualUserSelect.innerHTML = "";
 
     for (let u in familyData.users) {
       const uData = familyData.users[u];
       const icon = uData.role === "eltern" ? "👑" : "🧒";
-      sb.innerHTML += '<div style="margin:5px 0; font-size:18px;">' + icon + ' <b>' + u + '</b>: <span class="coin-badge">' + (uData.coins || 0) + ' 🪙</span></div>';
-      autoUserSelect.innerHTML += '<option value="' + u + '">' + u + '</option>';
+      const isMinus = (uData.coins || 0) < 0;
+      sb.innerHTML += `<div style="margin:5px 0; font-size:18px;">
+        ${icon} <b>${u}</b>: <span class="coin-badge" style="${isMinus ? 'background:#FF4500; color:white;' : ''}">${uData.coins || 0} 🪙 ${isMinus ? '(IM MINUS!)' : ''}</span>
+      </div>`;
+      autoUserSelect.innerHTML += `<option value="${u}">${u}</option>`;
+      manualUserSelect.innerHTML += `<option value="${u}">${u}</option>`;
+      
+
     }
 
     const fContainer = document.getElementById("folders-container");
@@ -514,48 +529,49 @@
     const folders = familyData.folders || {};
     for (let fId in folders) {
       const folder = folders[fId];
-      fSelect.innerHTML += '<option value="' + fId + '">' + folder.name + '</option>';
+      fSelect.innerHTML += `<option value="${fId}">${folder.name}</option>`;
+      const isRecurring = folder.isDaily || folder.resetType === "daily" || folder.resetType === "weekly";
+      const badge = (folder.isDaily || folder.resetType === "daily") ? "(Täglich neu)" : (folder.resetType === "weekly" ? "(Wöchentlich neu)" : "");
 
       let tasksHtml = "";
       const tasks = familyData.tasks || {};
-      const sortedTaskIds = Object.keys(tasks).sort((a, b) =>
-        (tasks[a].title || "").localeCompare(tasks[b].title || "", 'de', { sensitivity: 'base' })
-      );
-
-      for (let tId of sortedTaskIds) {
+      for (let tId in tasks) {
         const task = tasks[tId];
         if (task.folderId !== fId) continue;
-        if (task.doneBy && !folder.isDaily && !manageMode) continue;
+        if (task.doneBy && !isRecurring && !manageMode) continue;
 
-        const checkboxHtml = (manageMode && currentRole === "eltern")
-          ? '<input type="checkbox" class="manage-chk" value="' + tId + '"> ' : '';
-        const helpBtn = (task.desc && task.desc.trim() !== "")
-          ? '<button class="blue" style="padding:2px 7px;" onclick="showTaskHelp(\'' + tId + '\')">❓</button>' : '';
-        const editTaskBtn = currentRole === "eltern"
-          ? '<button class="gray" style="padding:4px 8px;" onclick="editTask(\'' + tId + '\')">✏️</button>' : '';
+        const checkboxHtml = (manageMode && currentRole === "eltern") ? `<input type="checkbox" class="manage-chk" value="${tId}"> ` : "";
+        const editTaskBtn = currentRole === "eltern" 
+          ? `<button class="gray" style="padding:4px 8px;" onclick="editTask('${tId}')">✏️</button>` 
+          : "";
 
-        const actionBtns = task.doneBy
-          ? '<span style="color:#32CD32; font-weight:bold;">✅ Erledigt von ' + task.doneBy + '</span> ' + editTaskBtn
-          : '<div style="display:flex; flex-wrap:wrap; align-items:center; gap:4px;">' +
-              '<label style="font-size:13px;">Faktor: <input type="number" step="0.01" min="0.01" value="1" id="mult_' + tId + '" style="width:55px; padding:3px;"></label>' +
-              '<button onclick="completeTask(\'' + tId + '\')">✅ Alleine</button>' +
-              '<button class="orange" onclick="openShareModal(\'' + tId + '\')">🤝 Teilen</button>' +
-              editTaskBtn +
-            '</div>';
+        const actionBtns = task.doneBy 
+          ? `<span style="color:#32CD32; font-weight:bold;">✅ Erledigt von ${task.doneBy}</span> ${editTaskBtn}`
+          : `<div>
+              <button onclick="completeTask('${tId}')">✅ Alleine (+${task.coins} 🪙)</button>
+              <button class="orange" onclick="openShareModal('${tId}')">🤝 Teilen</button>
+              ${editTaskBtn}
+            </div>`;
 
-        tasksHtml += '<div class="task-item">' +
-          '<div>' + checkboxHtml + '<b>' + task.title + '</b> ' + helpBtn + '<br><span class="coin-badge">Basis: ' + task.coins + ' 🪙</span></div>' +
-          '<div>' + actionBtns + '</div></div>';
+        tasksHtml += `<div class="task-item">
+          <div>${checkboxHtml}<b>${task.title}</b><br><span class="coin-badge">${task.coins} 🪙</span></div>
+          <div>${actionBtns}</div>
+        </div>`;
+
       }
 
-      const renameBtn = currentRole === "eltern"
-        ? '<button class="gray" style="font-size:12px;" onclick="renameFolder(\'' + fId + '\')">✏️ Umbenennen</button>' : '';
+      const renameBtn = currentRole === "eltern" 
+        ? `<button class="gray" style="font-size:12px;" onclick="renameFolder('${fId}')">✏️ Umbenennen</button>` : "";
 
-      fContainer.innerHTML += '<div class="folder">' +
-        '<div style="display:flex; justify-content:space-between; align-items:center;">' +
-          '<h3 style="margin:0;">📂 ' + folder.name + (folder.isDaily ? ' (Kommt jeden Tag neu!)' : '') + '</h3>' +
-          renameBtn +
-        '</div>' + (tasksHtml || '<p style="color:#666;">Keine offenen Aufgaben hier!</p>') + '</div>';
+      fContainer.innerHTML += `<div class="folder">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <h3 style="margin:0;">📂 ${folder.name} <small>${badge}</small></h3>
+          ${renameBtn}
+        </div>
+        <div class="task-grid cols-${gridCols}">
+          ${tasksHtml || "<p style='opacity:0.7;'>Keine offenen Aufgaben hier!</p>"}
+        </div>
+      </div>`;
     }
 
     const rulesDiv = document.getElementById("auto-rules-list");
@@ -563,97 +579,57 @@
     const days = ["Sonntag", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag"];
     for (let rId in (familyData.autoRules || {})) {
       const r = familyData.autoRules[rId];
-      rulesDiv.innerHTML += '<div>• Jeden <b>' + days[r.day] + '</b> um <b>' + r.time + '</b>: <b>' + r.user + '</b> bekommt <b>' + r.amount + ' 🪙</b> ' +
-        '<button class="red" style="padding:2px 6px;" onclick="deleteRule(\'' + rId + '\')">X</button></div>';
+      rulesDiv.innerHTML += `<div>
+        • Jeden <b>${days[r.day]}</b> um <b>${r.time}</b>: <b>${r.user}</b> bekommt <b>${r.amount} 🪙</b>
+        <button class="red" style="padding:2px 6px;" onclick="deleteRule('${rId}')">X</button>
+      </div>`;
     }
 
-    const logDiv = document.getElementById("activity-log");
-    const logs = familyData.logs || [];
-    logDiv.innerHTML = logs.length ? logs.map(l => '<div>• ' + l + '</div>').join("") : "Noch keine Aktivitäten.";
+    const alertBox = document.getElementById("minus-alert-box");
+    const alertList = document.getElementById("minus-alert-list");
+    if (currentRole === "eltern") {
+      let minusHtml = "";
+      for (let u in familyData.users) {
+        const uData = familyData.users[u];
+        if (uData.role === "kind" && (uData.coins || 0) < 0) {
+          minusHtml += `<div>⚠️ <b>${u}</b> ist im Minus: <b>${uData.coins} 🪙</b>!</div>`;
+        }
+      }
+      if (minusHtml !== "") {
+        alertList.innerHTML = minusHtml;
+        alertBox.classList.remove("hidden");
+      } else {
+        alertBox.classList.add("hidden");
+      }
+    }
+
+    const logDiv = document.getElementById("history-log");
+    const logs = familyData.logs || {};
+    const logKeys = Object.keys(logs).sort().reverse().slice(0, 20);
+    logDiv.innerHTML = logKeys.length === 0 ? "Noch keine Einträge!" : logKeys.map(k => 
+      `<div style="border-bottom:1px solid #888; padding:4px 0;"><b>[${logs[k].time}]</b> ${logs[k].text}</div>`
+    ).join("");
+    renderShop();
+    renderPurchases();
   }
-  window.addFolder = async function() {
-    const name = document.getElementById("new-folder-name").value.trim();
-    if (!name) return;
-    await set(ref(db, 'families/' + currentFam + '/folders/f_' + Date.now()), { name: name, isDaily: false });
-    document.getElementById("new-folder-name").value = "";
-  };
-
-  window.renameFolder = async function(fId) {
-    const newName = prompt("Neuer Name für den Ordner:");
-    if (newName && newName.trim()) {
-      await update(ref(db, 'families/' + currentFam + '/folders/' + fId), { name: newName.trim() });
-    }
-  };
-
-  window.addTask = async function() {
-    const folderId = document.getElementById("task-folder-select").value;
-    const title = document.getElementById("new-task-title").value.trim();
-    const coins = parseFloat(document.getElementById("new-task-coins").value);
-    const desc = document.getElementById("new-task-desc").value.trim();
-    if (!title || isNaN(coins)) return alert("Bitte Aufgabe und Münzen eingeben!");
-
-    await set(ref(db, 'families/' + currentFam + '/tasks/t_' + Date.now()), {
-      folderId: folderId, title: title, coins: coins, desc: desc, doneBy: null
-    });
-    document.getElementById("new-task-title").value = "";
-    document.getElementById("new-task-coins").value = "";
-    document.getElementById("new-task-desc").value = "";
-  };
-
-  window.editTask = async function(tId) {
-    if (currentRole !== "eltern") return;
-    const task = familyData.tasks && familyData.tasks[tId];
-    if (!task) return;
-
-    const newTitle = prompt("Neuer Name für die Aufgabe:", task.title);
-    if (!newTitle || !newTitle.trim()) return;
-    const newCoins = parseFloat(prompt("Neue Münzen für die Aufgabe:", task.coins));
-    if (isNaN(newCoins)) return alert("Ungültige Zahl!");
-    const newDesc = prompt("Anleitung für die Aufgabe (leer lassen zum Entfernen):", task.desc || "");
-    if (newDesc === null) return;
-
-    await update(ref(db, 'families/' + currentFam + '/tasks/' + tId), {
-      title: newTitle.trim(), coins: newCoins, desc: newDesc.trim()
-    });
-  };
-
-  window.showTaskHelp = function(tId) {
-    const task = familyData.tasks && familyData.tasks[tId];
-    if (task && task.desc) alert("❓ Anleitung für „" + task.title + "“:\n\n" + task.desc);
-  };
-
-  window.completeTask = async function(tId) {
-    const task = familyData.tasks[tId];
-    if (!task || task.doneBy) return;
-
-    const multInput = document.getElementById('mult_' + tId);
-    const mult = multInput ? parseFloat(multInput.value) : 1;
-    if (isNaN(mult) || mult <= 0) return alert("Bitte einen gültigen Multiplikator (größer als 0) eingeben!");
-
-    const earned = Math.round((parseFloat(task.coins) * mult) * 100) / 100;
-    const currentCoins = familyData.users[currentUser].coins || 0;
-    const newCoins = Math.round((currentCoins + earned) * 100) / 100;
-    const multText = mult !== 1 ? " (" + mult + "x)" : "";
-
-    await update(ref(db, 'families/' + currentFam), {
-      ['tasks/' + tId + '/doneBy']: currentUser + multText,
-      ['users/' + currentUser + '/coins']: newCoins
-    });
-    await addLog("✅ <b>" + currentUser + "</b> hat „" + task.title + "“" + multText + " erledigt (" + (earned >= 0 ? "+" : "") + earned + " 🪙)");
-  };
-
   window.openShareModal = function(tId) {
     shareTaskId = tId;
-    const listDiv = document.getElementById("share-users-list");
-    listDiv.innerHTML = Object.keys(familyData.users).map(u =>
-      '<label style="display:block; margin:5px 0;"><input type="checkbox" class="share-user-chk" value="' + u + '" ' + (u === currentUser ? 'checked' : '') + '> <b>' + u + '</b></label>'
-    ).join("");
+    const task = familyData.tasks[tId];
+    document.getElementById("share-task-info").innerHTML = `<b>${task.title}</b> (${task.coins} 🪙) wird durch alle ausgewählten Personen geteilt:`;
+    const list = document.getElementById("share-users-list");
+    list.innerHTML = "";
+    for (let u in familyData.users) {
+      const checked = u === currentUser ? "checked" : "";
+      list.innerHTML += `<label style="display:block; margin:5px 0; font-size:18px;">
+        <input type="checkbox" class="share-user-chk" value="${u}" ${checked}> ${u}
+      </label>`;
+    }
     document.getElementById("share-modal").classList.remove("hidden");
   };
 
   window.closeShareModal = function() {
-    shareTaskId = null;
     document.getElementById("share-modal").classList.add("hidden");
+    shareTaskId = null;
   };
 
   window.confirmShareTask = async function() {
@@ -662,36 +638,84 @@
     const selected = Array.from(document.querySelectorAll(".share-user-chk:checked")).map(c => c.value);
     if (selected.length === 0) return alert("Bitte mindestens eine Person auswählen!");
 
-    const multInput = document.getElementById('mult_' + shareTaskId);
-    const mult = multInput ? parseFloat(multInput.value) : 1;
-    if (isNaN(mult) || mult <= 0) return alert("Bitte einen gültigen Multiplikator eingeben!");
-
-    const totalCoins = parseFloat(task.coins) * mult;
-    const shareCoins = Math.round((totalCoins / selected.length) * 100) / 100;
-    const multText = mult !== 1 ? " (" + mult + "x)" : "";
-    const updates = { ['tasks/' + shareTaskId + '/doneBy']: selected.join(" & ") + multText };
+    const shareCoins = Math.round((parseFloat(task.coins) / selected.length) * 100) / 100;
+    const updates = { [`tasks/${shareTaskId}/doneBy`]: selected.join(" & ") };
 
     for (let u of selected) {
       const cur = familyData.users[u].coins || 0;
-      updates['users/' + u + '/coins'] = Math.round((cur + shareCoins) * 100) / 100;
+      updates[`users/${u}/coins`] = Math.round((cur + shareCoins) * 100) / 100;
     }
 
-    await update(ref(db, 'families/' + currentFam), updates);
-    await addLog("🤝 <b>" + selected.join(", ") + "</b> haben „" + task.title + "“" + multText + " geteilt (je " + (shareCoins >= 0 ? "+" : "") + shareCoins + " 🪙)");
+    await update(ref(db, `families/${currentFam}`), updates);
+    await addLog(`🤝 <b>${selected.join(", ")}</b> haben „${task.title}“ geteilt (je ${shareCoins >= 0 ? "+" : ""}${shareCoins} 🪙)`);
     closeShareModal();
   };
 
+  window.giveCoins = async function() {
+    const user = document.getElementById("manual-coin-user").value;
+    const amount = parseFloat(document.getElementById("manual-coin-amount").value);
+    if (!user || isNaN(amount)) return alert("Bitte Namen und Münzen eingeben!");
+
+    const currentCoins = familyData.users[user].coins || 0;
+    const newCoins = Math.round((currentCoins + amount) * 100) / 100;
+
+    await update(ref(db, `families/${currentFam}/users/${user}`), { coins: newCoins });
+    const minusHinweis = newCoins < 0 ? ` — 🚨 <b>${user} ist jetzt im Minus (${newCoins} 🪙)!</b>` : "";
+    await addLog(`👑 <b>${currentUser}</b> hat <b>${user}</b> ${amount >= 0 ? "+" : ""}${amount} 🪙 gebucht${minusHinweis}`);
+    document.getElementById("manual-coin-amount").value = "";
+  };
+
+  window.addFolder = async function() {
+    const name = document.getElementById("new-folder-name").value.trim();
+    const resetType = document.getElementById("new-folder-type").value;
+    if (!name) return;
+    await set(ref(db, `families/${currentFam}/folders/f_${Date.now()}`), { name, resetType });
+    document.getElementById("new-folder-name").value = "";
+  };
+
+  window.renameFolder = async function(fId) {
+    const newName = prompt("Neuer Name für den Ordner:");
+    if (newName && newName.trim()) await update(ref(db, `families/${currentFam}/folders/${fId}`), { name: newName.trim() });
+  };
+
+  window.addTask = async function() {
+    const folderId = document.getElementById("task-folder-select").value;
+    const title = document.getElementById("new-task-title").value.trim();
+    const coins = parseFloat(document.getElementById("new-task-coins").value);
+    if (!title || isNaN(coins)) return alert("Bitte Aufgabe und Münzen eingeben!");
+
+    await set(ref(db, `families/${currentFam}/tasks/t_${Date.now()}`), { folderId, title, coins, doneBy: null });
+    document.getElementById("new-task-title").value = "";
+    document.getElementById("new-task-coins").value = "";
+  };
+
+  window.completeTask = async function(tId) {
+    const task = familyData.tasks[tId];
+    if (!task || task.doneBy) return;
+
+    const currentCoins = familyData.users[currentUser].coins || 0;
+    const newCoins = Math.round((currentCoins + parseFloat(task.coins)) * 100) / 100;
+
+    await update(ref(db, `families/${currentFam}`), {
+      [`tasks/${tId}/doneBy`]: currentUser,
+      [`users/${currentUser}/coins`]: newCoins
+    });
+    await addLog(`✅ <b>${currentUser}</b> hat „${task.title}“ erledigt (${task.coins >= 0 ? "+" : ""}${task.coins} 🪙)`);
+  };
+
   window.toggleManageMode = function() {
+    if (currentRole !== "eltern") return;
     manageMode = !manageMode;
     document.getElementById("manage-bar").classList.toggle("hidden", !manageMode);
     renderAll();
   };
 
   window.deleteSelectedTasks = async function() {
+    if (currentRole !== "eltern") return;
     const checked = document.querySelectorAll(".manage-chk:checked");
     if (checked.length === 0) return alert("Nichts ausgewählt!");
     const updates = {};
-    checked.forEach(chk => { updates['tasks/' + chk.value] = null; });
+    checked.forEach(chk => { updates[`tasks/${chk.value}`] = null; });
     await update(ref(db, 'families/' + currentFam), updates);
     toggleManageMode();
   };
@@ -703,28 +727,173 @@
     if (!name || !pass) return alert("Name und Passwort eingeben!");
 
     const pwHash = await hashPassword(pass);
-    await set(ref(db, 'families/' + currentFam + '/users/' + name), { role: role, coins: 0, hash: pwHash });
+    await set(ref(db, `families/${currentFam}/users/${name}`), { role, coins: 0, hash: pwHash });
     document.getElementById("add-user-name").value = "";
     document.getElementById("add-user-pass").value = "";
     alert("Konto für " + name + " erstellt!");
   };
 
-  window.saveAutoRule = async function() {
+      window.saveAutoRule = async function() {
     const day = document.getElementById("auto-day").value;
     const time = document.getElementById("auto-time").value;
     const user = document.getElementById("auto-user").value;
     const amount = parseFloat(document.getElementById("auto-amount").value);
     if (isNaN(amount)) return alert("Bitte Münz-Betrag eingeben!");
 
-    await set(ref(db, 'families/' + currentFam + '/autoRules/r_' + Date.now()), {
-      day: day, time: time, user: user, amount: amount, lastRun: ""
+    const now = new Date();
+    const todayDate = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    const isTodayAndPassed = (day === now.getDay().toString() && now.toTimeString().slice(0, 5) >= time);
+
+    await set(ref(db, `families/${currentFam}/autoRules/r_${Date.now()}`), { 
+      day, 
+      time, 
+      user, 
+      amount, 
+      lastRunDate: isTodayAndPassed ? todayDate : "" 
     });
     document.getElementById("auto-amount").value = "";
+    alert("✅ Regel gespeichert!");
   };
+    
+  
+
 
   window.deleteRule = async function(rId) {
-    await set(ref(db, 'families/' + currentFam + '/autoRules/' + rId), null);
+    await set(ref(db, `families/${currentFam}/autoRules/${rId}`), null);
   };
+  function renderShop() {
+    const shopDiv = document.getElementById("shop-container");
+    if (!shopDiv) return;
+    shopDiv.innerHTML = "";
+    const rewards = familyData.rewards || {};
+    const keys = Object.keys(rewards);
+
+    if (keys.length === 0) {
+      shopDiv.innerHTML = "<p style='opacity:0.7;'>Noch keine Belohnungen im Shop!</p>";
+      return;
+    }
+
+    for (let rId of keys) {
+      const item = rewards[rId];
+      const adminBtns = currentRole === "eltern" 
+        ? `<button class="gray" style="padding:4px 8px;" onclick="editReward('${rId}')">✏️</button>
+           <button class="red" style="padding:4px 8px;" onclick="deleteReward('${rId}')">🗑️</button>` 
+        : "";
+
+      shopDiv.innerHTML += `<div class="task-item">
+        <div>
+          <b>🎁 ${item.title}</b><br>
+          <span class="coin-badge">Preis: ${item.cost} 🪙</span>
+        </div>
+        <div>
+          <button onclick="buyReward('${rId}')">🛒 Einlösen</button>
+          ${adminBtns}
+        </div>
+      </div>`;
+    }
+  }
+
+  window.addReward = async function() {
+    if (currentRole !== "eltern") return;
+    const title = document.getElementById("new-reward-title").value.trim();
+    const cost = parseFloat(document.getElementById("new-reward-cost").value);
+    if (!title || isNaN(cost) || cost <= 0) return alert("Bitte Belohnung und Preis (über 0) eingeben!");
+
+    await set(ref(db, `families/${currentFam}/rewards/rew_${Date.now()}`), { title, cost });
+    document.getElementById("new-reward-title").value = "";
+    document.getElementById("new-reward-cost").value = "";
+  };
+
+  window.editReward = async function(rId) {
+    if (currentRole !== "eltern") return;
+    const item = familyData.rewards?.[rId];
+    if (!item) return;
+
+    const newTitle = prompt("Neuer Name für die Belohnung:", item.title);
+    if (!newTitle || !newTitle.trim()) return;
+
+    const newCostStr = prompt("Neuer Preis in Münzen:", item.cost);
+    const newCost = parseFloat(newCostStr);
+    if (isNaN(newCost) || newCost <= 0) return alert("Ungültiger Preis!");
+
+    await update(ref(db, `families/${currentFam}/rewards/${rId}`), {
+      title: newTitle.trim(),
+      cost: newCost
+    });
+  };
+
+  window.buyReward = async function(rId) {
+    const item = familyData.rewards?.[rId];
+    if (!item) return;
+    const currentCoins = familyData.users[currentUser].coins || 0;
+
+    if (currentCoins < item.cost) {
+      return alert(`Nicht genug Münzen! Du hast ${currentCoins} 🪙, brauchst aber ${item.cost} 🪙.`);
+    }
+    if (!confirm(`Möchtest du „${item.title}“ wirklich für ${item.cost} 🪙 kaufen?`)) return;
+
+    const newCoins = Math.round((currentCoins - parseFloat(item.cost)) * 100) / 100;
+    const now = new Date();
+    const timeStr = now.toLocaleDateString('de-DE') + " " + now.toTimeString().slice(0, 5);
+
+    await update(ref(db, `families/${currentFam}`), {
+      [`users/${currentUser}/coins`]: newCoins,
+      [`purchases/pur_${Date.now()}`]: { user: currentUser, title: item.title, cost: item.cost, time: timeStr }
+    });
+    await addLog(`🎁 <b>${currentUser}</b> hat „${item.title}“ im Shop gekauft (-${item.cost} 🪙)`);
+    alert(`🎉 Gekauft! Viel Spaß mit: ${item.title}`);
+  };
+
+  window.deleteReward = async function(rId) {
+    if (currentRole !== "eltern") return;
+    await set(ref(db, `families/${currentFam}/rewards/${rId}`), null);
+  };
+
+  function renderPurchases() {
+    const pBox = document.getElementById("purchase-alert-box");
+    const pList = document.getElementById("purchase-alert-list");
+    if (!pBox || currentRole !== "eltern") return;
+
+    const purchases = familyData.purchases || {};
+    const keys = Object.keys(purchases);
+
+    if (keys.length === 0) {
+      pBox.classList.add("hidden");
+      return;
+    }
+
+    pList.innerHTML = keys.map(pId => {
+      const p = purchases[pId];
+      return `<div style="display:flex; justify-content:space-between; align-items:center; background:#FFF; border:2px solid #000; padding:6px 10px; margin:5px 0;">
+        <span>🎁 <b>${p.user}</b> hat <b>„${p.title}“</b> (${p.cost} 🪙) gekauft! <small>[${p.time}]</small></span>
+        <button class="red" style="padding:2px 8px;" onclick="dismissPurchase('${pId}')">X</button>
+      </div>`;
+    }).join("");
+    pBox.classList.remove("hidden");
+  }
+
+  window.dismissPurchase = async function(pId) {
+    if (currentRole !== "eltern") return;
+    await set(ref(db, `families/${currentFam}/purchases/${pId}`), null);
+  };
+  window.editTask = async function(tId) {
+    if (currentRole !== "eltern") return;
+    const task = familyData.tasks?.[tId];
+    if (!task) return;
+
+    const newTitle = prompt("Neuer Name für die Aufgabe:", task.title);
+    if (!newTitle || !newTitle.trim()) return;
+
+    const newCoinsStr = prompt("Neue Münzen für die Aufgabe:", task.coins);
+    const newCoins = parseFloat(newCoinsStr);
+    if (isNaN(newCoins)) return alert("Ungültige Zahl!");
+
+    await update(ref(db, `families/${currentFam}/tasks/${tId}`), {
+      title: newTitle.trim(),
+      coins: newCoins
+    });
+  };
+
 </script>
 </body>
 </html>
